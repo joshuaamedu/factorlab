@@ -5,9 +5,10 @@ FACTORS=['value','quality','momentum','size','low_vol']
 def rank(frame, weights=None):
     weights=pd.Series(weights or dict.fromkeys(FACTORS,1),dtype=float).reindex(FACTORS)
     if weights.isna().any() or (weights<0).any() or weights.sum()<=0: raise ValueError('Invalid weights')
-    x=frame.dropna(subset=FACTORS).copy()
-    scores=x[FACTORS].rank(pct=True)*100
-    x['score']=scores.mul(weights/weights.sum()).sum(axis=1)
+    active=weights[weights>0].index.tolist()
+    x=frame.dropna(subset=active).copy()
+    scores=x[active].rank(pct=True)*100
+    x['score']=scores.mul(weights[active]/weights.sum()).sum(axis=1)
     return x.sort_values('score',ascending=False)
 
 def synthetic(seed=42,n=100,months=84):

@@ -32,9 +32,16 @@ def snapshot(tickers):
     import yfinance as yf
     rows=[]
     for t in tickers:
-        try:
-            x=yf.Ticker(t).info
-            cap=x.get('marketCap'); pe=x.get('trailingPE'); roe=x.get('returnOnEquity')
-            rows.append({'ticker':t,'value':1/pe if pe and pe>0 else np.nan,'quality':roe,'size':-np.log(cap) if cap and cap>0 else np.nan})
-        except Exception: continue
-    return pd.DataFrame(rows,columns=['ticker','value','quality','size'])
+        obj=yf.Ticker(t); errors=[]; x={}
+        try: x=obj.info or {}
+        except Exception as e: errors.append('info: '+str(e)[:150])
+        cap=x.get('marketCap'); pe=x.get('trailingPE'); roe=x.get('returnOnEquity')
+        if not cap:
+            try: cap=obj.fast_info['market_cap']
+            except Exception as e: errors.append('fast_info: '+str(e)[:150])
+        def number(v):
+            try: return float(v) if np.isfinite(float(v)) else np.nan
+            except (TypeError,ValueError): return np.nan
+        cap,pe,roe=map(number,(cap,pe,roe))
+        rows.append({'ticker':t,'value':1/pe if pe>0 else np.nan,'quality':roe,'size':-np.log(cap) if cap>0 else np.nan,'diagnostic':'; '.join(errors) or 'Check missing fields'})
+    return pd.DataFrame(rows)

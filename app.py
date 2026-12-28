@@ -2,9 +2,9 @@ import streamlit as st
 import pandas as pd
 from engine import FACTORS,rank,synthetic,backtest,metrics
 from market import UNIVERSE,price_panel,download_prices,snapshot
-st.set_page_config(page_title='FactorLab V2',layout='wide')
+st.set_page_config(page_title='FactorLab V2.1',layout='wide')
 st.title('FactorLab | Quantitative Equity Research')
-st.caption('V2 • Research prototype • Not investment advice')
+st.caption('V2.1 • Research prototype • Not investment advice')
 mode=st.sidebar.radio('Research mode',['Synthetic five-factor demo','Real historical prices','Real five-factor snapshot','Upload point-in-time CSV'])
 @st.cache_data(ttl=3600,show_spinner=False)
 def prices(tickers,start): return download_prices(list(tickers),start)
@@ -24,7 +24,13 @@ try:
         if mode.endswith('snapshot'):
             st.info('Current fundamentals only; no historical five-factor backtest. Value = positive earnings yield; quality = ROE; size = negative log market cap.')
             with st.spinner('Retrieving current fundamentals…'): f=fundamentals(tuple(p.columns))
-            panel=panel[panel.date==panel.date.max()].merge(f,on='ticker')
+            panel=panel[panel.date==panel.date.max()].merge(f,on='ticker',how='left')
+            st.subheader('Fundamental data coverage')
+            st.dataframe(panel[['ticker','value','quality','size','diagnostic']],hide_index=True)
+            complete=panel[FACTORS].notna().all(axis=1).sum()
+            st.caption(f'{complete} of {len(panel)} companies have all five factors.')
+            fallback=complete<5
+            if fallback: st.warning('Insufficient complete fundamentals. Showing a two-factor price-only snapshot, not five-factor rankings.')
         else:
             st.info('Historical mode uses only 12–1 momentum and low volatility. Historical value, quality and size are unavailable and are not fabricated.')
             for f in ['value','quality','size']: panel[f]=0.0
@@ -34,7 +40,7 @@ try:
         panel=pd.read_csv(file,parse_dates=['date']); st.warning('Uploaded data provenance is not verified.')
     else:
         panel=synthetic(); st.warning('Synthetic data: results are demonstrations, not actual market performance.')
-    active=['momentum','low_vol'] if mode=='Real historical prices' else FACTORS
+    active=['momentum','low_vol'] if mode=='Real historical prices' or (mode.endswith('snapshot') and fallback) else FACTORS
     weights={f:st.sidebar.slider(f.replace('_',' ').title(),0,10,2) if f in active else 0 for f in FACTORS}
     top=st.sidebar.slider('Holdings',5,50,25); cost=st.sidebar.slider('Cost per traded dollar (bps)',0,100,10)
     latest=rank(panel[panel.date==panel.date.max()],weights)
