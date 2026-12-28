@@ -1,15 +1,17 @@
 import streamlit as st
 import pandas as pd
 from engine import FACTORS,rank,synthetic,backtest,metrics
-from market import UNIVERSE,price_panel,download_prices,snapshot,normalize_snapshot
-st.set_page_config(page_title='FactorLab V2.2',layout='wide')
-st.title('FactorLab | Quantitative Equity Research')
-st.caption('V2.2 • Research prototype • Not investment advice')
+from market import UNIVERSE,price_panel,download_prices,snapshot,normalize_snapshot,hybrid_snapshot
+st.set_page_config(page_title='FactorLab V3',layout='wide')
+st.markdown('**FACTORLAB / EQUITY INTELLIGENCE**')
+st.title('Quantitative Equity Research Terminal')
+st.caption('Joshua Amedu | Independent research project')
+st.caption('V3 • Research prototype • Not investment advice')
 mode=st.sidebar.radio('Research mode',['Synthetic five-factor demo','Real historical prices','Real five-factor snapshot','Upload point-in-time CSV'])
 @st.cache_data(ttl=3600,show_spinner=False)
 def prices(tickers,start): return download_prices(list(tickers),start)
 @st.cache_data(ttl=3600,show_spinner=False)
-def fundamentals_v22(tickers): return snapshot(tickers)
+def fundamentals_v3(tickers,contact): return hybrid_snapshot(tickers,contact)
 try:
     if mode.startswith('Real'):
         tickers=st.sidebar.multiselect('Research universe',UNIVERSE,default=UNIVERSE[:30] if mode.endswith('snapshot') else UNIVERSE)
@@ -23,10 +25,13 @@ try:
         st.warning('Fixed present-day universe and complete-history filter introduce survivorship and selection bias. Adjusted prices may be revised. Historical results are exploratory, not institutional evidence.')
         if mode.endswith('snapshot'):
             st.info('Current fundamentals only; no historical five-factor backtest. Value = positive earnings yield; quality = ROE; size = negative log market cap.')
-            with st.spinner('Retrieving current fundamentals…'): f=normalize_snapshot(fundamentals_v22(tuple(p.columns)),p.columns)
+            contact=st.sidebar.text_input('SEC contact email (required for fallback)',help='Used in SEC request identification; not displayed in results.')
+            if not contact or '@' not in contact: st.info('Enter a valid contact email to enable SEC fallback.'); st.stop()
+            with st.spinner('Retrieving current fundamentals…'): f=fundamentals_v3(tuple(p.columns),contact)
+            st.caption('Yahoo metrics may be trailing twelve months; SEC fallback uses latest annual net income and average annual equity. Mixed reporting periods limit comparability.')
             panel=panel[panel.date==panel.date.max()].merge(f,on='ticker',how='left')
             st.subheader('Fundamental data coverage')
-            st.dataframe(panel.reindex(columns=['ticker','value','quality','size','diagnostic']),hide_index=True)
+            st.dataframe(panel.reindex(columns=['ticker','value','quality','size','source','fiscal_end','diagnostic']),hide_index=True)
             complete=panel[FACTORS].notna().all(axis=1).sum()
             st.caption(f'{complete} of {len(panel)} companies have all five factors.')
             fallback=complete<5
@@ -53,5 +58,19 @@ try:
     st.subheader('Latest factor rankings'); st.caption(f'{len(latest)} eligible securities • {panel.date.max():%Y-%m-%d} price signal date')
     cols=['ticker',*active,'score']; st.dataframe(latest[cols],hide_index=True)
     st.bar_chart(latest.head(top).set_index('ticker').score)
+    st.subheader('Factor exposure heatmap')
+    exposure=latest.set_index('ticker')[active].rank(pct=True)*100
+    st.dataframe(exposure.head(top).style.background_gradient(cmap='RdYlGn',vmin=0,vmax=100).format('{:.1f}'))
+    st.subheader('Company research')
+    selected=st.selectbox('Select security',latest.ticker.tolist())
+    st.dataframe(latest[latest.ticker==selected][cols],hide_index=True)
+    if mode.startswith('Real'): st.line_chart(p[selected]/p[selected].iloc[0])
+    st.subheader('Illustrative equal-weight allocation')
+    allocation=latest.head(top)[['ticker']].copy(); allocation['weight']=1/len(allocation)
+    st.bar_chart(allocation.set_index('ticker').weight)
+    if not mode.endswith('snapshot'):
+        st.subheader('Drawdown analysis')
+        nav=bt[['strategy_nav','benchmark_nav']]; st.line_chart(nav/nav.cummax().clip(lower=1)-1)
+        st.caption('Drawdowns relative to running peak including initial capital.')
     st.download_button('Download rankings',latest[cols].to_csv(index=False),'rankings.csv')
 except Exception as e: st.error(f'Research could not run: {e}. If market data is unavailable, retry later or use synthetic mode.')

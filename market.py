@@ -54,3 +54,23 @@ def snapshot(tickers):
         cap,pe,roe=map(number,(cap,pe,roe))
         rows.append({'ticker':t,'value':1/pe if pe>0 else np.nan,'quality':roe,'size':-np.log(cap) if cap>0 else np.nan,'diagnostic':'; '.join(errors) or 'Check missing fields'})
     return normalize_snapshot(pd.DataFrame(rows),tickers)
+
+def hybrid_snapshot(tickers, contact):
+    from sec_data import SECClient, annual_metrics
+    f=snapshot(tickers); client=SECClient(contact)
+    f['source']='Yahoo Finance'; f['fiscal_end']=''
+    for i,row in f.iterrows():
+        if pd.notna(row.value) and pd.notna(row.quality):
+            f.loc[i,'diagnostic']='Complete fundamentals'; continue
+        try:
+            income,roe,end=annual_metrics(client.facts(row.ticker))
+            cap=np.exp(-row['size']) if pd.notna(row['size']) else np.nan
+            # Use consistent annual SEC measures together, not a mixed TTM pair.
+            f.loc[i,'value']=income/cap if income>0 and cap>0 else np.nan
+            f.loc[i,'quality']=roe
+            f.loc[i,'source']='SEC annual filings + Yahoo market cap'
+            f.loc[i,'fiscal_end']=end or ''
+            f.loc[i,'diagnostic']='Complete fundamentals' if pd.notna(f.loc[i,'value']) and pd.notna(roe) and pd.notna(row['size']) else 'Missing or nonpositive annual inputs'
+        except Exception as e:
+            f.loc[i,'diagnostic']='SEC fallback: '+str(e)[:180]
+    return f
