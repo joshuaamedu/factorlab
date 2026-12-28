@@ -28,6 +28,15 @@ def download_prices(tickers,start):
     if p.shape[1]<5: raise ValueError('Fewer than five complete price histories returned.')
     return p,missing
 
+def normalize_snapshot(frame, tickers):
+    columns=["ticker","value","quality","size","diagnostic"]
+    out=frame.reindex(columns=columns).dropna(subset=["ticker"]).drop_duplicates("ticker")
+    out=out.set_index("ticker").reindex(list(tickers)).rename_axis("ticker").reset_index()
+    for col in columns[1:4]:
+        out[col]=pd.to_numeric(out[col],errors="coerce").replace([np.inf,-np.inf],np.nan)
+    out["diagnostic"]=out["diagnostic"].fillna("Provider diagnostic unavailable")
+    return out
+
 def snapshot(tickers):
     import yfinance as yf
     rows=[]
@@ -44,4 +53,4 @@ def snapshot(tickers):
             except (TypeError,ValueError): return np.nan
         cap,pe,roe=map(number,(cap,pe,roe))
         rows.append({'ticker':t,'value':1/pe if pe>0 else np.nan,'quality':roe,'size':-np.log(cap) if cap>0 else np.nan,'diagnostic':'; '.join(errors) or 'Check missing fields'})
-    return pd.DataFrame(rows)
+    return normalize_snapshot(pd.DataFrame(rows),tickers)

@@ -1,15 +1,15 @@
 import streamlit as st
 import pandas as pd
 from engine import FACTORS,rank,synthetic,backtest,metrics
-from market import UNIVERSE,price_panel,download_prices,snapshot
-st.set_page_config(page_title='FactorLab V2.1',layout='wide')
+from market import UNIVERSE,price_panel,download_prices,snapshot,normalize_snapshot
+st.set_page_config(page_title='FactorLab V2.2',layout='wide')
 st.title('FactorLab | Quantitative Equity Research')
-st.caption('V2.1 • Research prototype • Not investment advice')
+st.caption('V2.2 • Research prototype • Not investment advice')
 mode=st.sidebar.radio('Research mode',['Synthetic five-factor demo','Real historical prices','Real five-factor snapshot','Upload point-in-time CSV'])
 @st.cache_data(ttl=3600,show_spinner=False)
 def prices(tickers,start): return download_prices(list(tickers),start)
 @st.cache_data(ttl=3600,show_spinner=False)
-def fundamentals(tickers): return snapshot(tickers)
+def fundamentals_v22(tickers): return snapshot(tickers)
 try:
     if mode.startswith('Real'):
         tickers=st.sidebar.multiselect('Research universe',UNIVERSE,default=UNIVERSE[:30] if mode.endswith('snapshot') else UNIVERSE)
@@ -23,10 +23,10 @@ try:
         st.warning('Fixed present-day universe and complete-history filter introduce survivorship and selection bias. Adjusted prices may be revised. Historical results are exploratory, not institutional evidence.')
         if mode.endswith('snapshot'):
             st.info('Current fundamentals only; no historical five-factor backtest. Value = positive earnings yield; quality = ROE; size = negative log market cap.')
-            with st.spinner('Retrieving current fundamentals…'): f=fundamentals(tuple(p.columns))
+            with st.spinner('Retrieving current fundamentals…'): f=normalize_snapshot(fundamentals_v22(tuple(p.columns)),p.columns)
             panel=panel[panel.date==panel.date.max()].merge(f,on='ticker',how='left')
             st.subheader('Fundamental data coverage')
-            st.dataframe(panel[['ticker','value','quality','size','diagnostic']],hide_index=True)
+            st.dataframe(panel.reindex(columns=['ticker','value','quality','size','diagnostic']),hide_index=True)
             complete=panel[FACTORS].notna().all(axis=1).sum()
             st.caption(f'{complete} of {len(panel)} companies have all five factors.')
             fallback=complete<5
