@@ -1,22 +1,6 @@
-# FactorLab
-Educational multi-factor equity research prototype. Default data is synthetic; no actual alpha or historical market performance is claimed.
+# FactorLab V2
+Educational quantitative equity research prototype. Run `pip install -r requirements.txt` then `streamlit run app.py`. Run `python -m pytest` for tests.
 
-## Run locally or in Replit
-Use a Python project, upload these files, then run:
-```
-pip install -r requirements.txt
-streamlit run app.py --server.address 0.0.0.0 --server.port 8501
-```
-For Streamlit Community Cloud, push the files to GitHub and select app.py as the entry point. Hosting availability and pricing vary.
+Modes: synthetic five-factor demonstration; real historical two-factor (12–1 momentum and negative trailing 12-month volatility); current five-factor snapshot (positive earnings yield, ROE, negative log market cap, momentum and low volatility); user-supplied point-in-time CSV (date,ticker,value,quality,momentum,size,low_vol,forward_return; higher factor values are preferred).
 
-## Methodology
-Monthly cross-sectional percentile ranks, weighted equally by default. All five input columns must be oriented so higher is better. Select the top N stocks, equal-weight, rebalance monthly, charge cost per dollar traded including initial entry and account for weight drift. Benchmark is the gross equal-weight universe. Sharpe assumes zero risk-free rate. No liquidation cost at the final observation.
-
-## Real data CSV contract
-Columns: date,ticker,value,quality,momentum,size,low_vol,forward_return. One row per security per month-end. Example definitions: value = earnings yield; quality = ROIC; momentum = trailing 12-month return excluding most recent month; size = negative log market cap; low_vol = negative trailing return volatility. Use only data published by signal date. forward_return is the subsequent monthly total return, including delisting returns; leave the final entire month blank. Use a historically valid universe, adjusted returns and consistent currency. Do not use today's index constituents retrospectively. Missing realized returns are rejected. Raw factor definitions, vendor provenance, sector controls, walk-forward research and data validation remain future work. The app does not fetch live data.
-
-## Tests
-`python -m pytest -q`
-
-## Next milestones
-Acquire licensed or public point-in-time data; document filing availability and corporate actions; implement sector neutralization and factor attribution; compare against an investable benchmark; reserve a final out-of-sample period. Do not report synthetic returns as investment results.
+Yahoo Finance via yfinance is an unofficial data interface; availability, usage rights and quality are not guaranteed. Current fundamentals must never be used in historical backtests. Current snapshot combines current fundamentals with last completed month price signals; timestamps differ. Historical fixed present-day universe and complete-history filtering introduce survivorship and selection bias. Adjusted closes are revisable; execution at month-end is an approximation. Equal-weight universe benchmark is gross of costs. No claim of investment performance or institutional validation. Check data licensing before redistribution. Next steps: historical point-in-time fundamentals, delisting returns, sector neutralization, independent validation and execution lag.

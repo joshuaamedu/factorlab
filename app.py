@@ -1,22 +1,51 @@
 import streamlit as st
 import pandas as pd
 from engine import FACTORS,rank,synthetic,backtest,metrics
-st.set_page_config(page_title='FactorLab',layout='wide')
+from market import UNIVERSE,price_panel,download_prices,snapshot
+st.set_page_config(page_title='FactorLab V2',layout='wide')
 st.title('FactorLab | Quantitative Equity Research')
-st.warning('Default dataset is synthetic. Results are demonstrations, not evidence of investment performance.')
-file=st.sidebar.file_uploader('Upload point-in-time monthly CSV',type='csv')
-panel=pd.read_csv(file,parse_dates=['date']) if file else synthetic()
-st.caption('User-supplied data: provenance not verified.' if file else 'Synthetic universe • 100 securities • monthly observations')
-weights={f:st.sidebar.slider(f.replace('_',' ').title(),0,10,2) for f in FACTORS}
-top=st.sidebar.slider('Holdings',5,50,25); cost=st.sidebar.slider('Cost per traded dollar (bps)',0,100,10)
+st.caption('V2 • Research prototype • Not investment advice')
+mode=st.sidebar.radio('Research mode',['Synthetic five-factor demo','Real historical prices','Real five-factor snapshot','Upload point-in-time CSV'])
+@st.cache_data(ttl=3600,show_spinner=False)
+def prices(tickers,start): return download_prices(list(tickers),start)
+@st.cache_data(ttl=3600,show_spinner=False)
+def fundamentals(tickers): return snapshot(tickers)
 try:
+    if mode.startswith('Real'):
+        tickers=st.sidebar.multiselect('Research universe',UNIVERSE,default=UNIVERSE[:30] if mode.endswith('snapshot') else UNIVERSE)
+        start=st.sidebar.selectbox('Price history start',['2015-01-01','2018-01-01','2020-01-01'],index=1)
+        if len(tickers)<5: st.stop()
+        if not st.sidebar.checkbox('Load real market data'): st.info('Enable Load real market data to begin.'); st.stop()
+        with st.spinner('Retrieving historical prices…'): p,missing=prices(tuple(tickers),start)
+        panel=price_panel(p)
+        st.caption(f'{len(p.columns)} securities with complete daily price history. Excluded: {len(missing)}. Source: Yahoo Finance via yfinance.')
+        if missing: st.write('Excluded tickers:',', '.join(missing))
+        st.warning('Fixed present-day universe and complete-history filter introduce survivorship and selection bias. Adjusted prices may be revised. Historical results are exploratory, not institutional evidence.')
+        if mode.endswith('snapshot'):
+            st.info('Current fundamentals only; no historical five-factor backtest. Value = positive earnings yield; quality = ROE; size = negative log market cap.')
+            with st.spinner('Retrieving current fundamentals…'): f=fundamentals(tuple(p.columns))
+            panel=panel[panel.date==panel.date.max()].merge(f,on='ticker')
+        else:
+            st.info('Historical mode uses only 12–1 momentum and low volatility. Historical value, quality and size are unavailable and are not fabricated.')
+            for f in ['value','quality','size']: panel[f]=0.0
+    elif mode.startswith('Upload'):
+        file=st.sidebar.file_uploader('Point-in-time monthly CSV',type='csv')
+        if not file: st.stop()
+        panel=pd.read_csv(file,parse_dates=['date']); st.warning('Uploaded data provenance is not verified.')
+    else:
+        panel=synthetic(); st.warning('Synthetic data: results are demonstrations, not actual market performance.')
+    active=['momentum','low_vol'] if mode=='Real historical prices' else FACTORS
+    weights={f:st.sidebar.slider(f.replace('_',' ').title(),0,10,2) if f in active else 0 for f in FACTORS}
+    top=st.sidebar.slider('Holdings',5,50,25); cost=st.sidebar.slider('Cost per traded dollar (bps)',0,100,10)
     latest=rank(panel[panel.date==panel.date.max()],weights)
-    bt=backtest(panel,top,cost,weights); m=metrics(bt.strategy)
-    cols=st.columns(4)
-    for c,(k,v) in zip(cols,m.items()): c.metric(k,f'{v:.2f}' if 'Sharpe' in k else f'{v:.1%}')
-    st.subheader('Cumulative wealth (monthly forward returns)'); st.line_chart(bt[['strategy_nav','benchmark_nav']]); st.caption('Benchmark: equal-weight supplied universe, gross of costs. Signal dates label subsequent monthly returns.')
-    st.subheader('Latest factor rankings'); st.dataframe(latest[['ticker',*FACTORS,'score']],hide_index=True)
+    if latest.empty: raise ValueError('No complete factor observations available.')
+    if not mode.endswith('snapshot'):
+        bt=backtest(panel,top,cost,weights); m=metrics(bt.strategy)
+        for c,(k,v) in zip(st.columns(4),m.items()): c.metric(k,f'{v:.2f}' if 'Sharpe' in k else f'{v:.1%}')
+        st.subheader('Cumulative wealth'); st.line_chart(bt[['strategy_nav','benchmark_nav']]); st.caption('Benchmark: equal-weight supplied universe, gross of costs. Signal dates label subsequent monthly returns. Month-end execution approximation.')
+        st.download_button('Download backtest',bt.to_csv(),'backtest.csv')
+    st.subheader('Latest factor rankings'); st.caption(f'{len(latest)} eligible securities • {panel.date.max():%Y-%m-%d} price signal date')
+    cols=['ticker',*active,'score']; st.dataframe(latest[cols],hide_index=True)
     st.bar_chart(latest.head(top).set_index('ticker').score)
-    st.download_button('Download rankings',latest[['ticker',*FACTORS,'score']].to_csv(index=False),'rankings.csv')
-    st.download_button('Download backtest',bt.to_csv(),'backtest.csv')
-except (ValueError,KeyError,IndexError) as e: st.error(str(e))
+    st.download_button('Download rankings',latest[cols].to_csv(index=False),'rankings.csv')
+except Exception as e: st.error(f'Research could not run: {e}. If market data is unavailable, retry later or use synthetic mode.')
