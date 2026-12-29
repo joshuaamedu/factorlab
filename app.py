@@ -2,11 +2,11 @@ import streamlit as st
 import pandas as pd
 from engine import FACTORS,rank,synthetic,backtest,metrics
 from market import UNIVERSE,price_panel,download_prices,snapshot,normalize_snapshot,hybrid_snapshot
-st.set_page_config(page_title='FactorLab V4',layout='wide')
+st.set_page_config(page_title='FactorLab V5',layout='wide')
 st.markdown('**FACTORLAB / EQUITY INTELLIGENCE**')
 st.title('Quantitative Equity Research Terminal')
 st.caption('Joshua Amedu | Independent research project')
-st.caption('V4 • Research prototype • Not investment advice')
+st.caption('V5 • Research prototype • Not investment advice')
 mode=st.sidebar.radio('Research mode',['Synthetic five-factor demo','Real historical prices','Real five-factor snapshot','Upload point-in-time CSV'])
 @st.cache_data(ttl=3600,show_spinner=False)
 def prices(tickers,start): return download_prices(list(tickers),start)
@@ -76,5 +76,8 @@ try:
         if st.checkbox('Open portfolio management and risk lab'):
             from risk_ui import show_risk
             show_risk(p,latest,active,top,bt if not mode.endswith('snapshot') else None)
+    if mode == "Real historical prices":
+        from validation_ui import show_validation
+        show_validation(p)
     st.download_button('Download rankings',latest[cols].to_csv(index=False),'rankings.csv')
 except Exception as e: st.error(f'Research could not run: {e}. If market data is unavailable, retry later or use synthetic mode.')

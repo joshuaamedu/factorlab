@@ -12,3 +12,6 @@ Snapshot mode requires a contact email for SEC fair-access identification. SEC f
 
 ## V4 risk lab
 Enable the risk lab checkbox in either real-data mode. Long-only minimum variance and efficient frontier use monthly sample estimates on up to 20 currently ranked securities, in sample. Historical strategy risk uses backtest returns; snapshot risk uses retrospective equal-weight returns and is not a backtest. Historical VaR/CVaR and IID bootstrap scenarios are exploratory. Benchmark remains the supplied equal-weight universe, not S&P 500. Sector exposure and historical fundamentals are not implemented.
+
+## V5 validation
+Monthly rolling minimum-variance test with Ledoit-Wolf covariance, stock caps, SPY comparison, cost sensitivity and stress windows. Fixed current universe remains biased. Sector caps and historical fundamentals are not implemented. Run pytest locally.
