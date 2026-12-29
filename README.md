@@ -9,3 +9,6 @@ V2.2: normalize provider schema and invalidate old fundamental cache; missing fu
 
 ## V3
 Snapshot mode requires a contact email for SEC fair-access identification. SEC fallback uses annual net income and average beginning/end common stockholders equity (positive equity only); earnings yield uses current Yahoo market cap. Yahoo TTM metrics and SEC annual metrics may differ in reporting periods. No historical fundamental backtest is claimed. SEC access from cloud hosting may fail; missing data remains missing. Heatmaps are cross-sectional percentiles among eligible securities. Allocation is illustrative, not a trade recommendation.
+
+## V4 risk lab
+Enable the risk lab checkbox in either real-data mode. Long-only minimum variance and efficient frontier use monthly sample estimates on up to 20 currently ranked securities, in sample. Historical strategy risk uses backtest returns; snapshot risk uses retrospective equal-weight returns and is not a backtest. Historical VaR/CVaR and IID bootstrap scenarios are exploratory. Benchmark remains the supplied equal-weight universe, not S&P 500. Sector exposure and historical fundamentals are not implemented.
